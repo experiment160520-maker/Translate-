@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -31,9 +31,15 @@ jobs:
           AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -n 1)
           "$AAPT" dump permissions app/build/outputs/apk/debug/app-debug.apk
 
-      - name: Upload the APK for download
-        uses: actions/upload-artifact@v7
-        with:
-          name: KotobaLens-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
+      # Releases do not use the account's limited "artifact" storage.
+      - name: Publish the APK on the Releases page
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK="KotobaLens-build-${{ github.run_number }}.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "$APK"
+          gh release create "build-${{ github.run_number }}" "$APK" \
+            --target "${{ github.sha }}" --prerelease \
+            --title "Test build ${{ github.run_number }}" \
+            --notes "Tap the .apk file under Assets to download it."
