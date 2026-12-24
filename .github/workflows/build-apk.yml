@@ -1,0 +1,39 @@
+# Builds the installable app (APK) on GitHub's computers.
+name: Build APK
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Get the project files
+        uses: actions/checkout@v7
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Run tests and build the APK
+        run: ./gradlew testDebugUnitTest assembleDebug --stacktrace
+
+      - name: List the permissions inside the APK
+        run: |
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -n 1)
+          "$AAPT" dump permissions app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Upload the APK for download
+        uses: actions/upload-artifact@v7
+        with:
+          name: KotobaLens-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
