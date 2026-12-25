@@ -23,6 +23,12 @@ jobs:
           java-version: '21'
           cache: gradle
 
+      - name: Install the tools that compile the translation engine
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "ndk;29.0.13113456" "cmake;3.31.6" > /dev/null
+
       - name: Get the engine source and reading models
         run: ./scripts/fetch-deps.sh
 
