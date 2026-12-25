@@ -23,7 +23,7 @@ class ScreenGrabber(projection: MediaProjection, width: Int, height: Int, privat
     private val display: VirtualDisplay = projection.createVirtualDisplay(
         "kotoba-screen", width, height, density,
         DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader.surface, null, handler,
-    )
+    ) ?: error("Android did not create the capture display")
 
     private fun newReader(width: Int, height: Int): ImageReader {
         val reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 3)

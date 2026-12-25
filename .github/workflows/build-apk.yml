@@ -33,7 +33,7 @@ jobs:
         run: ./scripts/fetch-deps.sh
 
       - name: Run tests and build the APK
-        run: ./gradlew testDebugUnitTest assembleDebug --stacktrace
+        run: ./gradlew testDebugUnitTest assembleDebug --continue --stacktrace
 
       - name: List the permissions inside the APK
         run: |
