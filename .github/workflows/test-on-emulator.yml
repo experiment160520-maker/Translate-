@@ -19,6 +19,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # The virtual phone and the model need more room than a fresh runner has free.
+      - name: Make room on the disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/powershell \
+            /usr/local/share/boost /usr/local/lib/node_modules /opt/hostedtoolcache/CodeQL /usr/share/swift
+          sudo docker image prune --all --force > /dev/null
+          df -h /
+
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -36,6 +44,12 @@ jobs:
 
       - name: Build the app and its tests
         run: ./gradlew assembleDebug assembleDebugAndroidTest -PtestAbi=x86_64
+
+      # Keep the two APKs and throw away the large intermediate build files.
+      - name: Remove build leftovers
+        run: |
+          rm -rf app/.cxx app/build/intermediates third_party "$ANDROID_HOME"/ndk
+          df -h /
 
       - name: Download the translation model
         run: |
@@ -59,7 +73,7 @@ jobs:
           arch: x86_64
           profile: pixel_5
           ram-size: 4096M
-          disk-size: 8G
+          disk-size: 6G
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           script: ./scripts/emulator-test.sh
 
