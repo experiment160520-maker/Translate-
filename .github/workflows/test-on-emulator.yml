@@ -73,7 +73,7 @@ jobs:
           arch: x86_64
           profile: pixel_5
           ram-size: 4096M
-          disk-size: 6G
+          disk-size: 8G
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           script: ./scripts/emulator-test.sh
 
@@ -81,6 +81,7 @@ jobs:
       - name: Print the screenshots
         if: always()
         run: |
+          command -v convert > /dev/null || sudo apt-get install -y -qq imagemagick > /dev/null
           for f in emulator-results/*.png; do
             [ -s "$f" ] || continue
             convert "$f" -resize 360x -quality 55 small.jpg

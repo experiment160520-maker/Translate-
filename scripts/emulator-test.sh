@@ -10,9 +10,15 @@ adb logcat -c
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 
+# Copy the model in two steps and make sure that every byte arrived.
+adb push "$MODEL" /data/local/tmp/translator.gguf
+adb shell chmod 644 /data/local/tmp/translator.gguf
 adb shell "run-as $APP mkdir -p files/models"
-adb exec-in "run-as $APP sh -c 'cat > files/models/translator.gguf'" < "$MODEL"
+adb shell "run-as $APP cp /data/local/tmp/translator.gguf files/models/translator.gguf"
+adb shell rm /data/local/tmp/translator.gguf
 adb shell "run-as $APP ls -l files/models"
+SIZE=$(adb shell "run-as $APP stat -c %s files/models/translator.gguf" | tr -d '\r')
+[ "$SIZE" = "$(stat -c %s "$MODEL")" ] || { echo "MODEL COPY IS INCOMPLETE"; exit 1; }
 
 adb shell am instrument -w $APP.test/androidx.test.runner.AndroidJUnitRunner | tee $OUT/tests.txt
 
@@ -64,7 +70,7 @@ for PAGE in game manga; do
 done
 
 adb shell dumpsys activity services $APP | grep -E "ServiceRecord|isForeground" || true
-adb logcat -d | grep -E "KOTOBATEST|FATAL EXCEPTION|AndroidRuntime|DEBUG   :|kotoba|UnsatisfiedLink" | tail -150 > $OUT/log.txt
+adb logcat -d | grep -E "KOTOBATEST|FATAL EXCEPTION| E AndroidRuntime| F DEBUG|UnsatisfiedLink" | tail -150 > $OUT/log.txt
 cat $OUT/log.txt
 grep -q "^OK (" $OUT/tests.txt || { echo "ENGINE TESTS FAILED"; exit 1; }
 ! grep -q "FATAL EXCEPTION" $OUT/log.txt || { echo "THE APP CRASHED"; exit 1; }
