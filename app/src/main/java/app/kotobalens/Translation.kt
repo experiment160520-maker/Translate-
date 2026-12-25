@@ -1,0 +1,64 @@
+package app.kotobalens
+
+import android.graphics.Bitmap
+import app.kotobalens.core.Language
+import app.kotobalens.core.LanguageDetector
+import app.kotobalens.core.Layout
+import app.kotobalens.core.Prompts
+import app.kotobalens.core.TextBlock
+import app.kotobalens.core.TranslationCache
+import app.kotobalens.data.Preferences
+import app.kotobalens.data.SourceLanguage
+import app.kotobalens.ocr.OcrEngine
+import app.kotobalens.translate.TranslationEngine
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/** The path from a picture to English: read, group into blocks, translate. */
+class Translation(
+    private val preferences: Preferences,
+    private val ocr: OcrEngine,
+    val engine: TranslationEngine,
+) {
+    private val cache = TranslationCache()
+
+    // The last few lines, kept in memory only, to help with pronouns and tone.
+    private val recent = ArrayDeque<String>()
+
+    suspend fun readBlocks(image: Bitmap, manga: Boolean): List<TextBlock> {
+        val lines = ocr.read(image, preferences.ocrQuality)
+        return withContext(Dispatchers.Default) {
+            val bubbles = if (manga) OcrEngine.grayCopy(image) else null
+            Layout.group(lines, manga, bubbles?.first, bubbles?.second ?: 1f)
+                .filter { LanguageDetector.hasForeignText(it.text) }
+        }
+    }
+
+    fun language(texts: List<String>): Language = when (preferences.sourceLanguage) {
+        SourceLanguage.JAPANESE -> Language.JAPANESE
+        SourceLanguage.CHINESE -> Language.CHINESE
+        SourceLanguage.AUTO -> LanguageDetector.detect(texts)
+    }
+
+    /** [fresh] skips the cache, for "translate again". */
+    suspend fun translate(text: String, language: Language, fresh: Boolean = false): String {
+        val glossary = preferences.glossary
+        val terms = glossary.filter { text.contains(it.source) }
+        val key = "$language|$text|$terms"
+        if (!fresh) cache.get(key)?.let { return it }
+        val previous = if (preferences.useContext) synchronized(recent) { recent.filter { it != text } } else emptyList()
+        val english = engine.translate(Prompts.translate(text, language, glossary, previous))
+        cache.put(key, english)
+        synchronized(recent) {
+            recent.remove(text)
+            recent.addLast(text)
+            while (recent.size > 3) recent.removeFirst()
+        }
+        return english
+    }
+
+    fun forget() {
+        cache.clear()
+        synchronized(recent) { recent.clear() }
+    }
+}

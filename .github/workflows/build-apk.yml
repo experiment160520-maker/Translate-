@@ -11,7 +11,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Get the project files
         uses: actions/checkout@v7
@@ -23,13 +23,22 @@ jobs:
           java-version: '21'
           cache: gradle
 
+      - name: Get the engine source and reading models
+        run: ./scripts/fetch-deps.sh
+
       - name: Run tests and build the APK
         run: ./gradlew testDebugUnitTest assembleDebug --stacktrace
 
       - name: List the permissions inside the APK
         run: |
           AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -n 1)
-          "$AAPT" dump permissions app/build/outputs/apk/debug/app-debug.apk
+          "$AAPT" dump permissions app/build/outputs/apk/debug/app-debug.apk | tee permissions.txt
+          if grep -q 'android.permission.INTERNET' permissions.txt; then
+            echo "The APK must not have internet access." >&2
+            exit 1
+          fi
+          unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -E 'lib/|assets/ocr' 
+          ls -l app/build/outputs/apk/debug/app-debug.apk
 
       # Releases do not use the account's limited "artifact" storage.
       - name: Publish the APK on the Releases page

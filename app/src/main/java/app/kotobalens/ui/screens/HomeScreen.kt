@@ -20,7 +20,11 @@ import app.kotobalens.ui.ScreenColumn
 fun HomeScreen(
     source: SourceLanguage,
     onSourceChange: (SourceLanguage) -> Unit,
-    onOpenLive: () -> Unit,
+    modelInstalled: Boolean,
+    overlayAllowed: Boolean,
+    running: Boolean,
+    onStartStop: () -> Unit,
+    onOpenModel: () -> Unit,
     onOpenManga: () -> Unit,
 ) {
     ScreenColumn("Kotoba Lens", "Japanese and Chinese to English, on your phone.") {
@@ -29,20 +33,21 @@ fun HomeScreen(
             ChoiceRow(SourceLanguage.entries, source, { it.label }, onSourceChange)
             Text("Into English", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        Button(onClick = onStartStop, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+            Text(if (running) "Stop screen translation" else "Start screen translation")
+        }
         Panel {
             Text("Status", style = MaterialTheme.typography.titleMedium)
-            Text("Foundation build. Translation is not built yet.")
-            Text("Text recognition model: not added (Phase 2)")
-            Text("Translation model: not added (Phase 2)")
+            Text(if (running) "Screen translation is running." else "Screen translation is off.")
+            Text("Text reading: ready, Japanese and Chinese")
+            Text(if (modelInstalled) "Translation model: installed" else "Translation model: not installed yet")
+            Text(if (overlayAllowed) "Floating window: allowed" else "Floating window: not allowed yet")
         }
-        Button(
-            onClick = {},
-            enabled = false,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-        ) { Text("Start translation (Phase 3)") }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedButton(onClick = onOpenLive, modifier = Modifier.weight(1f)) { Text("Live modes") }
-            OutlinedButton(onClick = onOpenManga, modifier = Modifier.weight(1f)) { Text("Manga") }
+            if (!modelInstalled) {
+                OutlinedButton(onClick = onOpenModel, modifier = Modifier.weight(1f)) { Text("Add model") }
+            }
+            OutlinedButton(onClick = onOpenManga, modifier = Modifier.weight(1f)) { Text("Translate a picture") }
         }
     }
 }
