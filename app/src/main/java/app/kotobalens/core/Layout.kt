@@ -33,8 +33,10 @@ object Layout {
         }
         for (i in usable.indices) {
             for (j in i + 1 until usable.size) {
-                // Two different bubbles never merge.
-                if (region[i] > 0 && region[j] > 0 && region[i] != region[j]) continue
+                // Two different bubbles never merge. Lines that touch each other are not in two bubbles,
+                // whatever the bubble finder thought: tight columns can enclose small pockets of white.
+                val apart = !touch(usable[i].box, usable[j].box)
+                if (apart && region[i] > 0 && region[j] > 0 && region[i] != region[j]) continue
                 val sameBubble = region[i] > 0 && region[i] == region[j]
                 if (belongTogether(usable[i], usable[j], if (sameBubble) 2.2f else 1.0f)) {
                     parent[root(i)] = root(j)
@@ -47,6 +49,9 @@ object Layout {
         }
         return readingOrder(blocks, manga)
     }
+
+    private fun touch(a: Box, b: Box) =
+        minOf(a.right, b.right) > maxOf(a.left, b.left) && minOf(a.bottom, b.bottom) > maxOf(a.top, b.top)
 
     private fun thickness(line: OcrLine) = if (line.vertical) line.box.width else line.box.height
 

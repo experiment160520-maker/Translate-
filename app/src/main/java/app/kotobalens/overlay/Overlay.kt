@@ -61,6 +61,7 @@ class Overlay(
 
     // Translations drawn on top of the original text, by block number.
     private val labels = HashMap<Int, TextView>()
+    private val labelAreas = HashMap<Int, android.graphics.Rect>()
 
     /** Automatic mode uses the list, because labels would cover the text it has to keep reading. */
     private val onPage get() = preferences.onPage && !auto
@@ -287,7 +288,13 @@ class Overlay(
         }
 
         // English needs more width than a narrow column of Japanese.
+        // It stops short of the text next to it, so that neighbouring boxes stay readable.
+        val gapToNeighbour = entries.filter {
+            it.index != entry.index && it.box.top < entry.box.bottom && it.box.bottom > entry.box.top
+        }.minOfOrNull { maxOf(0, maxOf(it.box.left - entry.box.right, entry.box.left - it.box.right)) }
+        val room = gapToNeighbour?.let { maxOf(entry.box.width + it, context.dp(64)) } ?: screenWidth
         val width = maxOf(entry.box.width, context.dp(if (entry.english == null) 32 else 104))
+            .coerceAtMost(maxOf(room, entry.box.width))
             .coerceAtMost(screenWidth)
         val boxHeight = maxOf(entry.box.height, context.dp(24))
         var size = preferences.overlayTextSize
@@ -306,6 +313,16 @@ class Overlay(
         val params = windowParams(width, height)
         params.x = ((entry.box.left + entry.box.right - width) / 2).coerceIn(0, maxOf(0, screenWidth - width))
         params.y = ((entry.box.top + entry.box.bottom - height) / 2).coerceIn(0, maxOf(0, screenHeight - height))
+        // Slide below any label already there.
+        val others = labelAreas.filterKeys { it != entry.index }.values.sortedBy { it.top }
+        for (other in others) {
+            if (other.intersects(params.x, params.y, params.x + width, params.y + height) &&
+                other.bottom + height <= screenHeight
+            ) {
+                params.y = other.bottom
+            }
+        }
+        labelAreas[entry.index] = android.graphics.Rect(params.x, params.y, params.x + width, params.y + height)
         view.alpha = preferences.overlayOpacity
         if (entry.index in labels) {
             manager.updateViewLayout(view, params)
@@ -316,6 +333,7 @@ class Overlay(
     }
 
     private fun removeLabel(index: Int) {
+        labelAreas.remove(index)
         labels.remove(index)?.let { manager.removeView(it) }
     }
 

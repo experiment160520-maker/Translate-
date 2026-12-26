@@ -136,4 +136,17 @@ class CoreTest {
         org.junit.Assert.assertTrue(Prompts.repeatsInstructions(leaked))
         org.junit.Assert.assertFalse(Prompts.repeatsInstructions("You said that little tricks won't work."))
     }
+
+    @Test
+    fun touchingColumnsStayTogetherEvenWhenTheBubbleFinderSplitsThem() {
+        val image = app.kotobalens.core.GrayImage(200, 200, ByteArray(200 * 200) { i ->
+            // A black stripe cuts the white page into two "bubbles".
+            if (i % 200 in 98..102) 0 else 255.toByte()
+        })
+        val lines = listOf(
+            app.kotobalens.core.OcrLine(app.kotobalens.core.Box(70, 40, 101, 160), "人は存るだけで", 0.99f),
+            app.kotobalens.core.OcrLine(app.kotobalens.core.Box(99, 40, 130, 150), "呪詛が溢れ", 0.99f),
+        )
+        org.junit.Assert.assertEquals(1, app.kotobalens.core.Layout.group(lines, true, image, 1f).size)
+    }
 }
