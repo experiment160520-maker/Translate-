@@ -59,18 +59,14 @@ BY=$((H / 3 + 26 * D / 160))
 for PAGE in game manga; do
   adb shell am start -W -n $APP.test/$APP.PageActivity --activity-clear-task --es page $PAGE.png
   sleep 4
-  if [ $PAGE = manga ]; then
-    # Hold the bubble for the menu and switch manga mode on.
-    adb shell input swipe $BX $BY $BX $BY 900
-    sleep 2
-    shot menu
-    adb shell input tap $(centre "Manga mode: off")
-    sleep 2
-  fi
   adb shell input tap $BX $BY
   sleep 90
   shot $PAGE
 done
+# Hold the bubble to see the menu.
+adb shell input swipe $BX $BY $BX $BY 900
+sleep 2
+shot menu
 
 adb shell dumpsys activity services $APP | grep -E "ServiceRecord|isForeground" || true
 adb logcat -d | grep -E "KOTOBATEST|FATAL EXCEPTION| E AndroidRuntime| F DEBUG|UnsatisfiedLink" | tail -150 > $OUT/log.txt

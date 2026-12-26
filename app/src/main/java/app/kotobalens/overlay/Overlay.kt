@@ -439,6 +439,7 @@ class Overlay(
         card.visibility = visibility
         markers.forEach { it.visibility = visibility }
         labels.values.forEach { it.visibility = visibility }
+        menu?.visibility = visibility
     }
 
     /** The screen areas our windows cover. */
