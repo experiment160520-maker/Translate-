@@ -7,6 +7,7 @@ import app.kotobalens.core.Layout
 import app.kotobalens.core.Prompts
 import app.kotobalens.core.TextBlock
 import app.kotobalens.core.TranslationCache
+import app.kotobalens.data.History
 import app.kotobalens.data.Preferences
 import app.kotobalens.data.SourceLanguage
 import app.kotobalens.ocr.OcrEngine
@@ -19,7 +20,12 @@ class Translation(
     private val preferences: Preferences,
     private val ocr: OcrEngine,
     val engine: TranslationEngine,
+    private val history: History,
 ) {
+    /** How long the last new line took, to show on the menu. */
+    @Volatile var lastSeconds: Float? = null
+        private set
+
     private val cache = TranslationCache()
 
     // The last few lines, kept in memory only, to help with pronouns and tone.
@@ -47,11 +53,14 @@ class Translation(
         val key = "$language|$text|$terms"
         if (!fresh) cache.get(key)?.let { return it }
         val previous = if (preferences.useContext) synchronized(recent) { recent.filter { it != text } } else emptyList()
+        val started = System.nanoTime()
         var english = engine.translate(Prompts.translate(text, language, glossary, previous))
         if (previous.isNotEmpty() && Prompts.repeatsInstructions(english)) {
             // Seen on a real phone: try again with the plain instruction.
             english = engine.translate(Prompts.translate(text, language, glossary, emptyList()))
         }
+        lastSeconds = (System.nanoTime() - started) / 1_000_000_000f
+        history.add(text, english)
         cache.put(key, english)
         synchronized(recent) {
             recent.remove(text)

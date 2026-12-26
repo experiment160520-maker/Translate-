@@ -33,6 +33,9 @@ class Overlay(
         fun retranslate(index: Int, correctedText: String?)
         fun regionChanged()
         fun stopSession()
+
+        /** For the menu, for example "Last line: 8 s". Null before the first translation. */
+        fun speedNote(): String?
     }
 
     private val manager = context.getSystemService(WindowManager::class.java)
@@ -351,6 +354,9 @@ class Overlay(
         }
         fun item(text: String, run: () -> Unit) {
             panel.addView(context.button(text) { closeMenu(); run() }.apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL })
+        }
+        actions.speedNote()?.let {
+            panel.addView(context.label(it, 12f, Palette.muted).apply { setPadding(context.dp(10), context.dp(4), 0, 0) })
         }
         item("Translate now") { actions.translateNow() }
         item(if (auto) "Pause automatic mode" else "Start automatic mode") { actions.setAuto(!auto) }

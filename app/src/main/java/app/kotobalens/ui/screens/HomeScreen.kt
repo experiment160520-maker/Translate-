@@ -26,6 +26,7 @@ fun HomeScreen(
     onStartStop: () -> Unit,
     onOpenModel: () -> Unit,
     onOpenManga: () -> Unit,
+    onOpenHistory: () -> Unit,
 ) {
     ScreenColumn("Kotoba Lens", "Japanese and Chinese to English, on your phone.") {
         Panel {
@@ -49,5 +50,6 @@ fun HomeScreen(
             }
             OutlinedButton(onClick = onOpenManga, modifier = Modifier.weight(1f)) { Text("Translate a picture") }
         }
+        OutlinedButton(onClick = onOpenHistory, modifier = Modifier.fillMaxWidth()) { Text("History") }
     }
 }

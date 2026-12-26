@@ -59,6 +59,8 @@ class CaptureService : Service(), Overlay.Actions {
     private val changes = ChangeDetector()
     private var lastText = ""
     private var entries = listOf<Entry>()
+    // The block being translated right now, so that tapping it again does not start it over.
+    private var current = -1
     private var language = Language.JAPANESE
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -285,6 +287,7 @@ class CaptureService : Service(), Overlay.Actions {
             for (i in order) {
                 val entry = entries.getOrNull(i) ?: continue
                 if (entry.english != null) continue
+                current = i
                 val english = try {
                     app.translation.translate(entry.original, language, fresh && i == first)
                 } catch (e: CancellationException) {
@@ -315,7 +318,8 @@ class CaptureService : Service(), Overlay.Actions {
 
     override fun translateOne(index: Int) {
         overlay?.focus(index)
-        if (entries.getOrNull(index)?.english == null) translateRemaining(first = index)
+        val underWay = translateJob?.isActive == true && current == index
+        if (entries.getOrNull(index)?.english == null && !underWay) translateRemaining(first = index)
     }
 
     override fun retranslate(index: Int, correctedText: String?) {
@@ -330,6 +334,9 @@ class CaptureService : Service(), Overlay.Actions {
         changes.reset()
         lastText = ""
     }
+
+    override fun speedNote(): String? =
+        app.translation.lastSeconds?.let { "Last line: ${"%.0f".format(it)} s" }
 
     override fun stopSession() {
         stopSelf()

@@ -43,6 +43,7 @@ import app.kotobalens.data.ThemeChoice
 import app.kotobalens.ui.ImageViewModel
 import app.kotobalens.ui.ModelViewModel
 import app.kotobalens.ui.screens.GlossaryScreen
+import app.kotobalens.ui.screens.HistoryScreen
 import app.kotobalens.ui.screens.HomeScreen
 import app.kotobalens.ui.screens.LiveScreen
 import app.kotobalens.ui.screens.MangaScreen
@@ -129,6 +130,7 @@ class MainActivity : ComponentActivity() {
             var speed by remember { mutableStateOf(preferences.autoSpeed) }
             var glossary by remember { mutableStateOf(preferences.glossary) }
             var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
+            var showHistory by rememberSaveable { mutableStateOf(false) }
 
             val dark = when (theme) {
                 ThemeChoice.SYSTEM -> isSystemInDarkTheme()
@@ -144,7 +146,9 @@ class MainActivity : ComponentActivity() {
             }
 
             // The Back button returns to Home before it leaves the app.
-            BackHandler(enabled = tab != Tab.HOME) { tab = Tab.HOME }
+            BackHandler(enabled = tab != Tab.HOME || showHistory) {
+                if (showHistory) showHistory = false else tab = Tab.HOME
+            }
 
             KotobaTheme(dark) {
                 Scaffold(
@@ -153,7 +157,7 @@ class MainActivity : ComponentActivity() {
                             Tab.entries.forEach { item ->
                                 NavigationBarItem(
                                     selected = tab == item,
-                                    onClick = { tab = item },
+                                    onClick = { tab = item; showHistory = false },
                                     icon = { Icon(painterResource(item.icon), contentDescription = null) },
                                     label = { Text(item.label, maxLines = 1) },
                                 )
@@ -162,7 +166,9 @@ class MainActivity : ComponentActivity() {
                     },
                 ) { insets ->
                     Box(Modifier.padding(insets)) {
-                        Crossfade(targetState = tab, label = "screen") { current ->
+                        if (showHistory) {
+                            HistoryScreen((application as App).history, preferences)
+                        } else Crossfade(targetState = tab, label = "screen") { current ->
                             when (current) {
                                 Tab.HOME -> HomeScreen(
                                     source = source,
@@ -173,6 +179,7 @@ class MainActivity : ComponentActivity() {
                                     onStartStop = ::startOrStop,
                                     onOpenModel = { tab = Tab.SETTINGS },
                                     onOpenManga = { tab = Tab.MANGA },
+                                    onOpenHistory = { showHistory = true },
                                 )
                                 Tab.LIVE -> LiveScreen(
                                     running = running,

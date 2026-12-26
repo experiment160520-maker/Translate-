@@ -59,6 +59,10 @@ class Preferences(context: Context) {
         get() = store.getBoolean("onPage", true)
         set(value) = store.edit().putBoolean("onPage", value).apply()
 
+    var keepHistory: Boolean
+        get() = store.getBoolean("history", false)
+        set(value) = store.edit().putBoolean("history", value).apply()
+
     var mangaOrder: Boolean
         get() = store.getBoolean("manga", false)
         set(value) = store.edit().putBoolean("manga", value).apply()

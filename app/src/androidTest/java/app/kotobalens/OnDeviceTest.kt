@@ -37,6 +37,21 @@ class OnDeviceTest {
     }
 
     @Test
+    fun historyIsOffUntilTurnedOn() {
+        app.history.clear()
+        app.preferences.keepHistory = false
+        app.history.add("原文", "original")
+        assertTrue(app.history.all().isEmpty())
+        app.preferences.keepHistory = true
+        app.history.add("原文", "original")
+        app.history.add("原文", "again")
+        assertTrue(app.history.all().map { it.english } == listOf("again"))
+        app.history.clear()
+        app.preferences.keepHistory = false
+        assertTrue(app.history.all().isEmpty())
+    }
+
+    @Test
     fun readsGameDialogue() {
         val text = read("game.png", manga = false).joinToString("") { it.text }
         assertTrue(text, text.contains("今日はいい天気") && text.contains("散歩しませんか"))
