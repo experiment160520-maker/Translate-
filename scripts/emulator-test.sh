@@ -6,6 +6,8 @@ OUT=emulator-results
 mkdir -p $OUT
 adb logcat -G 16M
 adb logcat -c
+# The slow virtual phone's home screen sometimes stops responding; its error box would cover the app.
+adb shell settings put global hide_error_dialogs 1
 
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
@@ -44,6 +46,7 @@ shot() { adb exec-out screencap -p > $OUT/$1.png; }
 adb shell am start -W -n $APP/.MainActivity
 sleep 8
 shot home
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS
 adb shell input tap $(centre "Start screen translation")
 sleep 5
 
