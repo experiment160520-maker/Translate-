@@ -34,8 +34,10 @@ class Translation(
     suspend fun readBlocks(image: Bitmap, manga: Boolean): List<TextBlock> {
         val lines = ocr.read(image, preferences.ocrQuality)
         return withContext(Dispatchers.Default) {
-            val bubbles = if (manga) OcrEngine.grayCopy(image) else null
-            Layout.group(lines, manga, bubbles?.first, bubbles?.second ?: 1f)
+            // Bubbles are looked for in every mode, so that columns are joined the same way
+            // everywhere. [manga] only chooses the reading order.
+            val (bubbles, scale) = OcrEngine.grayCopy(image)
+            Layout.group(lines, manga, bubbles, scale)
                 .filter { LanguageDetector.hasForeignText(it.text) }
         }
     }

@@ -292,21 +292,27 @@ class Overlay(
         val gapToNeighbour = entries.filter {
             it.index != entry.index && it.box.top < entry.box.bottom && it.box.bottom > entry.box.top
         }.minOfOrNull { maxOf(0, maxOf(it.box.left - entry.box.right, entry.box.left - it.box.right)) }
-        val room = gapToNeighbour?.let { maxOf(entry.box.width + it, context.dp(64)) } ?: screenWidth
+        // The longest word decides the narrowest a box may be, so words are never cut in half.
+        var size = preferences.overlayTextSize
+        fun longestWord(): Int {
+            view.setTextSize(TypedValue.COMPLEX_UNIT_SP, size)
+            return (entry.english ?: "…").split(' ', '\n').maxOf { view.paint.measureText(it) }.toInt() +
+                context.dp(10)
+        }
+        val room = gapToNeighbour?.let { maxOf(entry.box.width + it, context.dp(88), longestWord()) } ?: screenWidth
         val width = maxOf(entry.box.width, context.dp(if (entry.english == null) 32 else 104))
             .coerceAtMost(maxOf(room, entry.box.width))
             .coerceAtMost(screenWidth)
         val boxHeight = maxOf(entry.box.height, context.dp(24))
-        var size = preferences.overlayTextSize
         var needed: Int
         while (true) {
-            view.setTextSize(TypedValue.COMPLEX_UNIT_SP, size)
+            val wordFits = longestWord() <= width
             view.measure(
                 View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
             )
             needed = view.measuredHeight
-            if (needed <= boxHeight || size <= 9f) break
+            if ((needed <= boxHeight && wordFits) || size <= 9f) break
             size -= 1f
         }
         val height = maxOf(boxHeight, needed)

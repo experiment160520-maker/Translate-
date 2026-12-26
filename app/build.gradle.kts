@@ -15,8 +15,8 @@ android {
         applicationId = "app.kotobalens"
         minSdk = 26
         targetSdk = 37
-        versionCode = 5
-        versionName = "0.5.1"
+        versionCode = 6
+        versionName = "0.5.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // Phones use arm64. The emulator test on GitHub passes -PtestAbi=x86_64 instead.
