@@ -47,7 +47,11 @@ class Translation(
         val key = "$language|$text|$terms"
         if (!fresh) cache.get(key)?.let { return it }
         val previous = if (preferences.useContext) synchronized(recent) { recent.filter { it != text } } else emptyList()
-        val english = engine.translate(Prompts.translate(text, language, glossary, previous))
+        var english = engine.translate(Prompts.translate(text, language, glossary, previous))
+        if (previous.isNotEmpty() && Prompts.repeatsInstructions(english)) {
+            // Seen on a real phone: try again with the plain instruction.
+            english = engine.translate(Prompts.translate(text, language, glossary, emptyList()))
+        }
         cache.put(key, english)
         synchronized(recent) {
             recent.remove(text)

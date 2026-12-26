@@ -51,8 +51,13 @@ class Preferences(context: Context) {
         set(value) = put("speed", value.name)
 
     var useContext: Boolean
-        get() = store.getBoolean("context", true)
+        get() = store.getBoolean("context", false)
         set(value) = store.edit().putBoolean("context", value).apply()
+
+    /** Draw translations on top of the original text instead of in a list. */
+    var onPage: Boolean
+        get() = store.getBoolean("onPage", true)
+        set(value) = store.edit().putBoolean("onPage", value).apply()
 
     var mangaOrder: Boolean
         get() = store.getBoolean("manga", false)

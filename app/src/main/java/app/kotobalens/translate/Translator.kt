@@ -56,7 +56,7 @@ class HyMtEngine(private val context: Context, private val modelFile: File) : Tr
             if (cause != null) synchronized(lock) { if (running === job) LlamaNative.setAbort(true) }
         }
         val bytes = try {
-            LlamaNative.generate(handle, instruction.toByteArray(), 512)
+            LlamaNative.generate(handle, instruction.toByteArray(), 256)
         } finally {
             watcher.dispose()
             synchronized(lock) { running = null }

@@ -74,7 +74,7 @@ fun SettingsScreen(
         Panel {
             Text("Use earlier lines as context", style = MaterialTheme.typography.titleMedium)
             Text(
-                "Helps with pronouns and tone. The last three lines are kept in memory only.",
+                "Can help with pronouns and tone, but is slower. The last three lines are kept in memory only.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Switch(useContext, { useContext = it; preferences.useContext = it })
@@ -97,7 +97,7 @@ fun SettingsScreen(
         PanelText("Permissions requested", permissions.joinToString("\n").ifEmpty { "None" })
         PanelText(
             "About",
-            "Kotoba Lens 0.4.0 (test build).\n" +
+            "Kotoba Lens 0.4.1 (test build).\n" +
                 "Translation: Tencent Hy-MT3 (Apache 2.0).\n" +
                 "Text reading: PaddleOCR PP-OCRv6 (Apache 2.0).\n" +
                 "Engines: llama.cpp (MIT), ONNX Runtime (MIT).",

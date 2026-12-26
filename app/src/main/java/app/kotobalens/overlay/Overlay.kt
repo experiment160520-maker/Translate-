@@ -5,6 +5,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -12,6 +13,7 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.TextView
 import android.widget.Toast
 import app.kotobalens.CorrectionActivity
 import app.kotobalens.core.Box
@@ -53,6 +55,12 @@ class Overlay(
     private val markers = ArrayList<View>()
     private var entries = listOf<Entry>()
     private var auto = false
+
+    // Translations drawn on top of the original text, by block number.
+    private val labels = HashMap<Int, TextView>()
+
+    /** Automatic mode uses the list, because labels would cover the text it has to keep reading. */
+    private val onPage get() = preferences.onPage && !auto
 
     /** True while the menu or selector is open, so automatic mode waits. */
     val isBusy: Boolean get() = menu != null || selector != null
@@ -138,7 +146,26 @@ class Overlay(
         clearMarkers()
     }
 
+    private fun clearAll() {
+        closeCard()
+        clearLabels()
+        bubble.text = "訳"
+    }
+
+    /** Progress. In page mode only the bubble changes, so nothing covers the text. */
+    fun busy(text: String) {
+        if (onPage) {
+            closeCard()
+            clearLabels()
+            bubble.text = "…"
+        } else {
+            message(text)
+        }
+    }
+
     fun message(text: String) {
+        clearLabels()
+        bubble.text = "訳"
         status.text = text
         list.removeAllViews()
         entries = emptyList()
@@ -148,24 +175,35 @@ class Overlay(
 
     /** Shows a problem without removing the text already on the card. */
     fun note(text: String) {
+        bubble.text = "訳"
         status.text = text
         openCard()
     }
 
     fun showEntries(newEntries: List<Entry>, withMarkers: Boolean) {
         clearMarkers()
+        clearLabels()
         entries = newEntries
-        openCard()
-        render()
-        if (withMarkers) entries.forEach { addMarker(it) }
+        if (onPage) {
+            closeCard()
+            render()
+            entries.forEach { placeLabel(it) }
+        } else {
+            openCard()
+            render()
+            if (withMarkers) entries.forEach { addMarker(it) }
+        }
     }
 
     fun updateEntry(entry: Entry) {
         entries = entries.map { if (it.index == entry.index) entry else it }
         render()
+        // A label the user dismissed stays dismissed.
+        if (entry.index in labels) placeLabel(entry)
     }
 
     fun focus(index: Int) {
+        if (onPage && !cardShown) return
         openCard()
         render()
         list.post { list.getChildAt(index)?.let { scroll.smoothScrollTo(0, it.top) } }
@@ -175,6 +213,7 @@ class Overlay(
         val expanded = preferences.overlayExpanded
         val size = preferences.overlayTextSize
         val done = entries.count { it.english != null }
+        bubble.text = if (onPage && done < entries.size) "$done/${entries.size}" else "訳"
         status.text = (if (auto) "Automatic · " else "") +
             if (done < entries.size) "Translating $done of ${entries.size}…" else "Translated"
         val position = scroll.scrollY
@@ -217,6 +256,70 @@ class Overlay(
         )
     }
 
+    // ---- Translations on the page ----
+
+    private fun placeLabel(entry: Entry) {
+        val view = labels[entry.index] ?: TextView(context).apply {
+            gravity = Gravity.CENTER
+            setTextColor(Palette.surface)
+            setPadding(context.dp(4), context.dp(2), context.dp(4), context.dp(2))
+            includeFontPadding = false
+        }
+        view.text = entry.english ?: "…"
+        view.background = context.rounded(Palette.text, 8, if (entry.unsure) Palette.warning else Palette.accentDark)
+        // Tap: translate this one next, or put it away to see the original. Hold: copy and fix.
+        view.setOnClickListener {
+            if (entries.getOrNull(entry.index)?.english == null) {
+                actions.translateOne(entry.index)
+            } else {
+                removeLabel(entry.index)
+            }
+        }
+        view.setOnLongClickListener {
+            preferences.overlayExpanded = true
+            openCard()
+            render()
+            list.post { list.getChildAt(entry.index)?.let { scroll.smoothScrollTo(0, it.top) } }
+            true
+        }
+
+        // English needs more width than a narrow column of Japanese.
+        val width = maxOf(entry.box.width, context.dp(if (entry.english == null) 32 else 104))
+            .coerceAtMost(screenWidth)
+        val boxHeight = maxOf(entry.box.height, context.dp(24))
+        var size = preferences.overlayTextSize
+        var needed: Int
+        while (true) {
+            view.setTextSize(TypedValue.COMPLEX_UNIT_SP, size)
+            view.measure(
+                View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+            )
+            needed = view.measuredHeight
+            if (needed <= boxHeight || size <= 9f) break
+            size -= 1f
+        }
+        val height = maxOf(boxHeight, needed)
+        val params = windowParams(width, height)
+        params.x = ((entry.box.left + entry.box.right - width) / 2).coerceIn(0, maxOf(0, screenWidth - width))
+        params.y = ((entry.box.top + entry.box.bottom - height) / 2).coerceIn(0, maxOf(0, screenHeight - height))
+        view.alpha = preferences.overlayOpacity
+        if (entry.index in labels) {
+            manager.updateViewLayout(view, params)
+        } else {
+            manager.addView(view, params)
+            labels[entry.index] = view
+        }
+    }
+
+    private fun removeLabel(index: Int) {
+        labels.remove(index)?.let { manager.removeView(it) }
+    }
+
+    private fun clearLabels() {
+        labels.keys.toList().forEach { removeLabel(it) }
+    }
+
     // ---- Numbered markers on speech bubbles ----
 
     private fun addMarker(entry: Entry) {
@@ -256,6 +359,10 @@ class Overlay(
             preferences.mangaOrder = !preferences.mangaOrder
             actions.regionChanged()
         }
+        item(if (preferences.onPage) "Show as a list" else "Show on the page") {
+            preferences.onPage = !preferences.onPage
+            if (entries.isNotEmpty()) showEntries(entries, preferences.mangaOrder)
+        }
         item("Larger text") { changeTextSize(1f) }
         item("Smaller text") { changeTextSize(-1f) }
         item("More solid") { changeOpacity(0.1f) }
@@ -263,7 +370,7 @@ class Overlay(
         item(if (preferences.overlayLocked) "Unlock position" else "Lock position") {
             preferences.overlayLocked = !preferences.overlayLocked
         }
-        item("Minimize") { closeCard() }
+        item("Clear translations") { clearAll() }
         item("Stop translator") { actions.stopSession() }
         item("Close menu") {}
         val menuScroll = ScrollView(context).apply { addView(panel) }
@@ -281,16 +388,20 @@ class Overlay(
 
     private fun changeTextSize(by: Float) {
         preferences.overlayTextSize = (preferences.overlayTextSize + by).coerceIn(11f, 26f)
-        if (entries.isNotEmpty()) render()
+        if (entries.isNotEmpty()) {
+            render()
+            entries.filter { it.index in labels }.forEach { placeLabel(it) }
+        }
     }
 
     private fun changeOpacity(by: Float) {
         preferences.overlayOpacity = (preferences.overlayOpacity + by).coerceIn(0.4f, 1f)
         card.alpha = preferences.overlayOpacity
+        labels.values.forEach { it.alpha = preferences.overlayOpacity }
     }
 
     private fun openSelector() {
-        closeCard()
+        clearAll()
         val view = RegionSelector(
             context, preferences.region,
             onDone = {
@@ -318,6 +429,7 @@ class Overlay(
 
     fun autoChanged(on: Boolean) {
         auto = on
+        if (on) clearLabels()
     }
 
     /** Makes our windows invisible for a moment while the screen is photographed. */
@@ -326,10 +438,11 @@ class Overlay(
         bubble.visibility = visibility
         card.visibility = visibility
         markers.forEach { it.visibility = visibility }
+        labels.values.forEach { it.visibility = visibility }
     }
 
     /** The screen areas our windows cover. */
-    fun coveredAreas(): List<Box> = (listOf<View>(bubble, card) + markers).filter { it.isAttachedToWindow }.map {
+    fun coveredAreas(): List<Box> = (listOf<View>(bubble, card) + markers + labels.values).filter { it.isAttachedToWindow }.map {
         val at = IntArray(2)
         it.getLocationOnScreen(at)
         Box(at[0], at[1], at[0] + it.width, at[1] + it.height)
@@ -338,6 +451,7 @@ class Overlay(
     /** The phone was rotated: keep windows on screen. */
     fun screenChanged() {
         clearMarkers()
+        clearLabels()
         closeSelector()
         closeMenu()
         bubbleParams.x = bubbleParams.x.coerceIn(0, screenWidth - context.dp(52))
@@ -352,7 +466,7 @@ class Overlay(
     fun remove() {
         closeSelector()
         closeMenu()
-        closeCard()
+        clearAll()
         if (bubble.isAttachedToWindow) manager.removeView(bubble)
     }
 

@@ -129,4 +129,11 @@ class CoreTest {
         assertFalse(detector.shouldProcess(second))
         assertTrue(detector.shouldProcess(second))
     }
+
+    @Test
+    fun noticesRepeatedInstructions() {
+        val leaked = "Please translate the following text into English, taking the provided background information into consideration: hi"
+        org.junit.Assert.assertTrue(Prompts.repeatsInstructions(leaked))
+        org.junit.Assert.assertFalse(Prompts.repeatsInstructions("You said that little tricks won't work."))
+    }
 }

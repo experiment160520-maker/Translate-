@@ -215,7 +215,7 @@ class CaptureService : Service(), Overlay.Actions {
                 overlay?.message("The screen looks black. Some apps block screen capture.")
                 return@launch
             }
-            overlay?.message("Reading text…")
+            overlay?.busy("Reading text…")
             val blocks = guarded { app.translation.readBlocks(image, app.preferences.mangaOrder) } ?: return@launch
             if (blocks.isEmpty()) {
                 overlay?.message("No Japanese or Chinese text found.")

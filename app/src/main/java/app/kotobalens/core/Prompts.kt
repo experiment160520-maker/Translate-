@@ -5,6 +5,14 @@ data class GlossaryEntry(val source: String, val english: String)
 
 /** Builds the instruction given to Hy-MT3, following the templates in Tencent's README. */
 object Prompts {
+    /** True when the model repeated its instructions instead of only translating. */
+    fun repeatsInstructions(english: String): Boolean =
+        INSTRUCTION_WORDS.any { english.contains(it, ignoreCase = true) }
+
+    private val INSTRUCTION_WORDS = listOf(
+        "translate the following", "background information", "[source text]", "additional explanation",
+    )
+
     fun translate(
         text: String,
         language: Language,
