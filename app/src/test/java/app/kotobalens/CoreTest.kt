@@ -162,4 +162,13 @@ class CoreTest {
         org.junit.Assert.assertTrue(prompt.contains("黄泉津大山< |plamo:tag|>"))
         org.junit.Assert.assertTrue(prompt.endsWith("<|plamo:val|>en<|plamo:msg|>"))
     }
+
+    @Test
+    fun bookPagesSortLikeAReaderAndSkipExtras() {
+        val names = listOf("ch/10.jpg", "ch/2.JPG", "ch/1.png", "__MACOSX/ch/1.png", "ch/.hidden.png", "info.txt")
+        org.junit.Assert.assertEquals(
+            listOf("ch/1.png", "ch/2.JPG", "ch/10.jpg"),
+            names.filter { app.kotobalens.core.BookPages.isPage(it) }.sortedWith(app.kotobalens.core.BookPages.order),
+        )
+    }
 }

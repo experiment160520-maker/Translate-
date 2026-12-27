@@ -30,6 +30,7 @@ SIZE=$(adb shell "run-as $APP stat -c %s files/models/fast.gguf" | tr -d '\r')
 [ "$SIZE" = "$(stat -c %s "$FAST_MODEL")" ] || { echo "FAST MODEL COPY IS INCOMPLETE"; exit 1; }
 
 adb shell am instrument -w $APP.test/androidx.test.runner.AndroidJUnitRunner | tee $OUT/tests.txt
+adb exec-out "run-as $APP cat files/book-test.jpg" > $OUT/book.png
 
 # Grant what a person would grant by tapping through Android's screens.
 adb shell appops set $APP SYSTEM_ALERT_WINDOW allow

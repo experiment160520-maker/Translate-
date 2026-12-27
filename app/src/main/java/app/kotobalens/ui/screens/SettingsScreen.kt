@@ -109,8 +109,8 @@ fun SettingsScreen(
         )
         PanelText(
             "What is saved on this phone",
-            "Settings, your glossary and the models you import. History is off unless you turn it on; " +
-                "it keeps text only, and you can delete it all. Uninstalling the app removes everything it saved.",
+            "Settings, your glossary, the models you import and the book you are translating, until you " +
+                "remove it. History is off unless you turn it on; it keeps text only, and you can delete it all. Uninstalling the app removes everything it saved.",
         )
         PanelText(
             "Limits",
@@ -121,7 +121,7 @@ fun SettingsScreen(
         PanelText("Permissions requested", permissions.joinToString("\n").ifEmpty { "None" })
         PanelText(
             "About",
-            "Kotoba Lens 0.6.0 (test build).\n" +
+            "Kotoba Lens 0.7.0 (test build).\n" +
                 "Translation: Tencent Hy-MT3 (Apache 2.0) and PLaMo 3 Translate (PLaMo Community License).\n" +
                 "Text reading: PaddleOCR PP-OCRv6 (Apache 2.0).\n" +
                 "Engines: llama.cpp (MIT), ONNX Runtime (MIT).",

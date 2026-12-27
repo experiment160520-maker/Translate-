@@ -50,7 +50,12 @@ class Translation(
     }
 
     /** [fresh] skips the cache, for "translate again". */
-    suspend fun translate(text: String, language: Language, fresh: Boolean = false): String {
+    suspend fun translate(
+        text: String,
+        language: Language,
+        fresh: Boolean = false,
+        record: Boolean = true,
+    ): String {
         val glossary = preferences.glossary
         val terms = glossary.filter { text.contains(it.source) }
         val model = preferences.model
@@ -67,7 +72,8 @@ class Translation(
             english = engine.translate(Prompts.translate(text, language, glossary, emptyList()))
         }
         lastSeconds = (System.nanoTime() - started) / 1_000_000_000f
-        history.add(text, english)
+        // A whole book would push everything else out of the history.
+        if (record) history.add(text, english)
         cache.put(key, english)
         synchronized(recent) {
             recent.remove(text)

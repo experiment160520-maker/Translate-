@@ -79,6 +79,7 @@ fun MangaScreen(model: ImageViewModel) {
         if (model.working) LinearProgressIndicator(Modifier.fillMaxWidth())
 
         val image = model.image
+        if (image == null) BookPanel()
         if (image != null) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { model.translateAll() }, enabled = !model.working) { Text("Translate all") }

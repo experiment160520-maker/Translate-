@@ -2,6 +2,13 @@ package app.kotobalens
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.content.Intent
+import android.net.Uri
+import app.kotobalens.book.BookService
+import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -70,6 +77,49 @@ class OnDeviceTest {
     fun readsSimplifiedChinese() {
         val text = read("chinese.png", manga = false).joinToString("") { it.text }
         assertTrue(text, text.contains("图书馆") && text.contains("吃过饭"))
+    }
+
+    @Test
+    fun translatesAWholeBook() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val previous = app.preferences.model
+        app.preferences.model = ModelKind.FAST
+        try {
+            assumeTrue("The model was not copied to this device", app.engine.isReady)
+            val input = File(app.cacheDir, "test.cbz")
+            ZipOutputStream(input.outputStream()).use { zip ->
+                for ((entry, asset) in listOf("2.png" to "game.png", "10.png" to "manga.png")) {
+                    zip.putNextEntry(ZipEntry(entry))
+                    instrumentation.context.assets.open(asset).use { it.copyTo(zip) }
+                    zip.closeEntry()
+                }
+            }
+            app.books.import(Uri.fromFile(input), "test.cbz")
+            // Android only lets an app that is on screen start this work.
+            instrumentation.startActivitySync(
+                Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+            BookService.start(app)
+            val end = System.currentTimeMillis() + 300_000
+            while (app.books.done() < 2 || BookService.state.value.running) {
+                assertTrue(BookService.state.value.toString(), System.currentTimeMillis() < end)
+                assertTrue(BookService.state.value.error.orEmpty(), BookService.state.value.error == null)
+                Thread.sleep(500)
+            }
+            val output = File(app.cacheDir, "english.cbz")
+            app.books.export(Uri.fromFile(output))
+            ZipFile(output).use { zip ->
+                val names = zip.entries().asSequence().map { it.name }.toList()
+                assertTrue(names.toString(), names == listOf("0001.jpg", "0002.jpg"))
+                zip.getInputStream(zip.getEntry("0002.jpg")).use { page ->
+                    File(app.filesDir, "book-test.jpg").outputStream().use { page.copyTo(it) }
+                }
+            }
+            app.books.discard()
+            report("book translated")
+        } finally {
+            app.preferences.model = previous
+        }
     }
 
     @Test
