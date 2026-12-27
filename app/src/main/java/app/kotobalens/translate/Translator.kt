@@ -19,28 +19,35 @@ interface TranslationEngine {
 
 class TranslationException(message: String) : Exception(message)
 
-/** Tencent Hy-MT3 running on the phone through llama.cpp. */
-class HyMtEngine(private val context: Context, private val modelFile: File) : TranslationEngine {
+/** The chosen model running on the phone through llama.cpp. Only one is in memory at a time. */
+class LlamaEngine(private val context: Context, private val chosenFile: () -> File) : TranslationEngine {
     // The engine is used from one thread only.
     private val thread = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
     private var handle = 0L
+    private var loaded: File? = null
     private var initialised = false
     private val lock = Any()
     @Volatile private var running: Job? = null
 
-    override val isReady: Boolean get() = modelFile.exists()
+    override val isReady: Boolean get() = chosenFile().exists()
 
     @OptIn(InternalCoroutinesApi::class)
     override suspend fun translate(instruction: String): String = withContext(thread) {
+        val modelFile = chosenFile()
         if (!modelFile.exists()) {
-            throw TranslationException("The translation model is not installed. Open Settings to add it.")
+            throw TranslationException("The chosen translation model is not installed. Open Settings.")
         }
         currentCoroutineContext().ensureActive()
         if (!initialised) {
             LlamaNative.init(context.applicationInfo.nativeLibraryDir)
             initialised = true
         }
+        if (handle != 0L && loaded != modelFile) {
+            LlamaNative.free(handle)
+            handle = 0L
+        }
         if (handle == 0L) {
+            loaded = modelFile
             handle = LlamaNative.load(modelFile.absolutePath, threadCount())
             if (handle == 0L) {
                 throw TranslationException("The model could not be loaded. Close other apps and try again.")

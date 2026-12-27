@@ -22,6 +22,13 @@ adb shell "run-as $APP ls -l files/models"
 SIZE=$(adb shell "run-as $APP stat -c %s files/models/translator.gguf" | tr -d '\r')
 [ "$SIZE" = "$(stat -c %s "$MODEL")" ] || { echo "MODEL COPY IS INCOMPLETE"; exit 1; }
 
+adb push "$FAST_MODEL" /data/local/tmp/fast.gguf
+adb shell chmod 644 /data/local/tmp/fast.gguf
+adb shell "run-as $APP cp /data/local/tmp/fast.gguf files/models/fast.gguf"
+adb shell rm /data/local/tmp/fast.gguf
+SIZE=$(adb shell "run-as $APP stat -c %s files/models/fast.gguf" | tr -d '\r')
+[ "$SIZE" = "$(stat -c %s "$FAST_MODEL")" ] || { echo "FAST MODEL COPY IS INCOMPLETE"; exit 1; }
+
 adb shell am instrument -w $APP.test/androidx.test.runner.AndroidJUnitRunner | tee $OUT/tests.txt
 
 # Grant what a person would grant by tapping through Android's screens.

@@ -1,6 +1,7 @@
 // Bridge between Kotlin and llama.cpp. All calls arrive on one thread, except abort.
 #include <jni.h>
 #include <atomic>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -34,6 +35,10 @@ jbyteArray to_bytes(JNIEnv * env, const std::string & text) {
 
 // Wraps the instruction in the model's own chat format.
 std::string format_prompt(const llama_model * model, const std::string & user) {
+    // PLaMo instructions arrive already in the model's format.
+    char design[32] = {};
+    llama_model_meta_val_str(model, "general.architecture", design, sizeof(design));
+    if (std::strncmp(design, "plamo", 5) == 0) return user;
     const char * tmpl = llama_model_chat_template(model, nullptr);
     if (tmpl != nullptr) {
         llama_chat_message message = {"user", user.c_str()};
@@ -132,6 +137,9 @@ Java_app_kotobalens_translate_LlamaNative_generate(JNIEnv * env, jobject, jlong 
     for (int32_t n = 0; ok && n < max_tokens && position < capacity; n++) {
         const llama_token token = llama_sampler_sample(sampler, context, -1);
         if (llama_vocab_is_eog(vocab, token)) break;
+        // PLaMo also ends its answer by starting the next section.
+        const char * name = llama_vocab_get_text(vocab, token);
+        if (name != nullptr && std::strcmp(name, "<|plamo:tag|>") == 0) break;
         char piece[256];
         const int32_t length = llama_token_to_piece(vocab, token, piece, sizeof(piece), 0, false);
         if (length > 0) output.append(piece, static_cast<size_t>(length));

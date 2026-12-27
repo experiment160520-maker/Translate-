@@ -17,16 +17,19 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import app.kotobalens.data.OcrQuality
 import app.kotobalens.data.Preferences
 import app.kotobalens.data.ThemeChoice
-import app.kotobalens.translate.ModelStore
+import app.kotobalens.translate.ModelKind
 import app.kotobalens.ui.ChoiceRow
 import app.kotobalens.ui.ModelViewModel
 import app.kotobalens.ui.Panel
@@ -74,10 +77,15 @@ fun SettingsScreen(
         Panel {
             Text("Use earlier lines as context", style = MaterialTheme.typography.titleMedium)
             Text(
-                "Can help with pronouns and tone, but is slower. The last three lines are kept in memory only.",
+                "Accurate model only. Can help with pronouns and tone, but is slower. The last three lines are " +
+                    "kept in memory only.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Switch(useContext, { useContext = it; preferences.useContext = it })
+            Switch(
+                useContext,
+                { useContext = it; preferences.useContext = it },
+                Modifier.semantics { contentDescription = "Use earlier lines as context" },
+            )
         }
         Panel {
             Text("Theme", style = MaterialTheme.typography.titleMedium)
@@ -90,15 +98,31 @@ fun SettingsScreen(
         }
         PanelText(
             "Privacy",
-            "This app has no internet permission, so it cannot send anything. Pictures of the screen " +
-                "are read in memory and thrown away. Your settings and glossary stay on this phone. " +
-                "Downloading the model is done by your browser, not by this app.",
+            "No account, no advertising, no analytics and no tracking. This app has no internet " +
+                "permission, so it cannot send anything.",
+        )
+        PanelText(
+            "Your screen",
+            "The screen is captured only while a session you started is running, after Android asks you. " +
+                "Pictures are read in memory and thrown away. Stop the session from the floating menu or " +
+                "the notification.",
+        )
+        PanelText(
+            "What is saved on this phone",
+            "Settings, your glossary and the models you import. History is off unless you turn it on; " +
+                "it keeps text only, and you can delete it all. Uninstalling the app removes everything it saved.",
+        )
+        PanelText(
+            "Limits",
+            "Downloading a model needs the internet and is done by your browser, not this app. Some apps " +
+                "block screen capture, and some games do not allow floating windows: turn the overlay off " +
+                "there. Translations can be wrong.",
         )
         PanelText("Permissions requested", permissions.joinToString("\n").ifEmpty { "None" })
         PanelText(
             "About",
-            "Kotoba Lens 0.5.2 (test build).\n" +
-                "Translation: Tencent Hy-MT3 (Apache 2.0).\n" +
+            "Kotoba Lens 0.6.0 (test build).\n" +
+                "Translation: Tencent Hy-MT3 (Apache 2.0) and PLaMo 3 Translate (PLaMo Community License).\n" +
                 "Text reading: PaddleOCR PP-OCRv6 (Apache 2.0).\n" +
                 "Engines: llama.cpp (MIT), ONNX Runtime (MIT).",
         )
@@ -107,16 +131,14 @@ fun SettingsScreen(
 
 @Composable
 private fun ModelPanel(model: ModelViewModel) {
-    val context = LocalContext.current
-    var confirmDelete by remember { mutableStateOf(false) }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) model.import(uri)
-    }
-
+    LaunchedEffect(Unit) { model.refresh() }
     Panel {
         Text("Translation model", style = MaterialTheme.typography.titleMedium)
-        Text(if (model.installed) "Installed, ${model.sizeMb} MB." else "Not installed. Translation needs it.")
-        Text("Free storage: ${model.freeMb} MB.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        ChoiceRow(ModelKind.entries, model.choice, { it.label }) { model.choose(it) }
+        Text(
+            "Pick either one at any time, here or in the floating menu. Free storage: ${model.freeMb} MB.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         if (model.memoryGb < 5.5f) {
             Text(
                 "This phone has about ${"%.1f".format(model.memoryGb)} GB of memory. Translation may be " +
@@ -124,31 +146,50 @@ private fun ModelPanel(model: ModelViewModel) {
                 color = MaterialTheme.colorScheme.error,
             )
         }
-        val progress = model.progress
-        if (progress != null) {
+        model.progress?.let { progress ->
             LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
             Text("Copying and checking the model. Keep the app open.")
-        } else if (!model.installed) {
+        }
+        model.message?.let { Text(it) }
+    }
+    ModelKind.entries.forEach { OneModel(model, it) }
+}
+
+@Composable
+private fun OneModel(model: ModelViewModel, kind: ModelKind) {
+    val context = LocalContext.current
+    var confirmDelete by remember { mutableStateOf(false) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) model.import(kind, uri)
+    }
+    val size = model.sizeMb(kind)
+
+    Panel {
+        Text("${kind.label} model", style = MaterialTheme.typography.titleMedium)
+        Text(kind.summary, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(if (size != null) "Installed, $size MB." else "Not installed.")
+        if (size == null) {
             Text(
-                "1. Download ${ModelStore.RECOMMENDED_FILE} (about 1.35 GB) with your browser. " +
-                    "Use Wi-Fi.\n2. Come back and press Import, then choose that file.\n" +
+                "1. Download ${kind.recommendedFile} (${kind.download}) with your browser. Use Wi-Fi.\n" +
+                    "2. Come back and press Import, then choose that file.\n" +
                     "3. Afterwards you can delete the copy in Downloads.",
             )
             OutlinedButton(onClick = {
                 try {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(ModelStore.DOWNLOAD_PAGE)))
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(kind.downloadPage)))
                 } catch (e: ActivityNotFoundException) {
                     Toast.makeText(context, "No browser found.", Toast.LENGTH_SHORT).show()
                 }
             }) { Text("Open download page") }
-            Button(onClick = { picker.launch(arrayOf("*/*")) }) { Text("Import model file") }
+            Button(onClick = { picker.launch(arrayOf("*/*")) }, enabled = model.progress == null) {
+                Text("Import ${kind.label} model")
+            }
         } else if (confirmDelete) {
-            Text("Delete the model? You would need to import it again.")
-            TextButton(onClick = { confirmDelete = false; model.delete() }) { Text("Yes, delete") }
+            Text("Delete this model? You would need to import it again.")
+            TextButton(onClick = { confirmDelete = false; model.delete(kind) }) { Text("Yes, delete") }
             TextButton(onClick = { confirmDelete = false }) { Text("Keep") }
         } else {
-            TextButton(onClick = { confirmDelete = true }) { Text("Delete model") }
+            TextButton(onClick = { confirmDelete = true }) { Text("Delete ${kind.label} model") }
         }
-        model.message?.let { Text(it) }
     }
 }

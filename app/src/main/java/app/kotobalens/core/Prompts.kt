@@ -13,6 +13,21 @@ object Prompts {
         "translate the following", "background information", "[source text]", "additional explanation",
     )
 
+    /** The Fast model (PLaMo 3 Translate) has its own format, written out as its makers publish it. */
+    fun fast(text: String, glossary: List<GlossaryEntry>): String = buildString {
+        fun clean(value: String) = value.replace("<|", "< |")
+        append("<|plamo:tag|>dataset<|plamo:msg|>translation")
+        val terms = glossary.filter { it.source.isNotBlank() && text.contains(it.source) }.take(20)
+        if (terms.isNotEmpty()) {
+            append("<|plamo:tag|>glossary")
+            terms.forEach {
+                append("<|plamo:index|>").append(clean(it.source)).append("<|plamo:item|>").append(clean(it.english))
+            }
+        }
+        append("<|plamo:tag|>input<|plamo:msg|>").append(clean(text))
+        append("<|plamo:tag|>output<|plamo:key|>lang<|plamo:val|>en<|plamo:msg|>")
+    }
+
     fun translate(
         text: String,
         language: Language,

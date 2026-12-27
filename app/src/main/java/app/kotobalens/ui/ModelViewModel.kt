@@ -8,40 +8,58 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.kotobalens.App
+import app.kotobalens.translate.ModelKind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-/** State of the translation model: installed or not, and import progress. */
+/** State of the two translation models: which is chosen, installed, and import progress. */
 class ModelViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as App
-    val memoryGb = app.models.memoryGb
+    val memoryGb = app.models(ModelKind.ACCURATE).memoryGb
 
-    var installed by mutableStateOf(app.models.installed)
+    var choice by mutableStateOf(app.preferences.model)
         private set
-    var sizeMb by mutableStateOf(app.models.sizeBytes / 1_000_000)
-        private set
-    var freeMb by mutableStateOf(app.models.freeBytes / 1_000_000)
+    private var sizes by mutableStateOf(readSizes())
+    var freeMb by mutableStateOf(app.models(ModelKind.ACCURATE).freeBytes / 1_000_000)
         private set
     var progress by mutableStateOf<Float?>(null)
         private set
     var message by mutableStateOf<String?>(null)
         private set
 
-    private fun refresh() {
-        installed = app.models.installed
-        sizeMb = app.models.sizeBytes / 1_000_000
-        freeMb = app.models.freeBytes / 1_000_000
+    /** Whether the chosen model is ready to use. */
+    val installed: Boolean get() = sizeMb(choice) != null
+
+    /** The installed size, or null when that model is not installed. */
+    fun sizeMb(kind: ModelKind): Long? = sizes[kind]
+
+    private fun readSizes() = ModelKind.entries.associateWith { kind ->
+        app.models(kind).takeIf { it.installed }?.let { it.sizeBytes / 1_000_000 }
     }
 
-    fun import(uri: Uri) {
+    /** Also picks up a change made from the floating menu. */
+    fun refresh() {
+        choice = app.preferences.model
+        sizes = readSizes()
+        freeMb = app.models(ModelKind.ACCURATE).freeBytes / 1_000_000
+    }
+
+    fun choose(kind: ModelKind) {
+        app.preferences.model = kind
+        choice = kind
+    }
+
+    fun import(kind: ModelKind, uri: Uri) {
         if (progress != null) return
         progress = 0f
         message = null
         viewModelScope.launch {
             try {
                 app.engine.unload()
-                message = app.models.import(uri) { progress = it }
+                message = app.models(kind).import(uri) { progress = it }
                 app.translation.forget()
+                // If the chosen model is missing, switch to the one that was just added.
+                if (!app.models(app.preferences.model).installed) choose(kind)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -53,12 +71,12 @@ class ModelViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun delete() {
+    fun delete(kind: ModelKind) {
         viewModelScope.launch {
             app.engine.unload()
-            app.models.delete()
+            app.models(kind).delete()
             app.translation.forget()
-            message = "Model deleted."
+            message = "${kind.label} model deleted."
             refresh()
         }
     }

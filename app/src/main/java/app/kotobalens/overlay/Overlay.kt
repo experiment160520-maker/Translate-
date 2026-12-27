@@ -1,5 +1,6 @@
 package app.kotobalens.overlay
 
+import app.kotobalens.translate.ModelKind
 import android.annotation.SuppressLint
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -388,6 +389,11 @@ class Overlay(
         item(if (preferences.mangaOrder) "Manga mode: on" else "Manga mode: off") {
             preferences.mangaOrder = !preferences.mangaOrder
             actions.regionChanged()
+        }
+        item("Model: ${preferences.model.label}") {
+            preferences.model = ModelKind.entries[(preferences.model.ordinal + 1) % ModelKind.entries.size]
+            actions.regionChanged()
+            message("${preferences.model.label} model chosen. Tap the bubble to translate.")
         }
         item(if (preferences.onPage) "Show as a list" else "Show on the page") {
             preferences.onPage = !preferences.onPage

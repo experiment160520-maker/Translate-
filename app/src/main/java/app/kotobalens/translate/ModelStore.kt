@@ -14,9 +14,9 @@ import kotlinx.coroutines.withContext
  * Keeps the translation model. The app has no internet access, so the user downloads the file
  * with a browser and imports it here once.
  */
-class ModelStore(private val context: Context) {
-    val file = File(context.filesDir, "models/translator.gguf")
-    private val partial = File(context.filesDir, "models/translator.part")
+class ModelStore(private val context: Context, val kind: ModelKind) {
+    val file = File(context.filesDir, "models/${kind.fileName}")
+    private val partial = File(context.filesDir, "models/${kind.fileName}.part")
 
     val installed: Boolean get() = file.exists()
     val sizeBytes: Long get() = file.length()
@@ -53,6 +53,11 @@ class ModelStore(private val context: Context) {
                             if (read < 4 || String(buffer, 0, 4) != "GGUF") {
                                 throw TranslationException("That is not a model file. Choose the file ending in .gguf.")
                             }
+                            if (isFastModel(buffer, read) != (kind == ModelKind.FAST)) {
+                                throw TranslationException(
+                                    "That file is not for the ${kind.label} model. Choose ${kind.recommendedFile}.",
+                                )
+                            }
                             first = false
                         }
                         output.write(buffer, 0, read)
@@ -67,6 +72,8 @@ class ModelStore(private val context: Context) {
             if (!partial.renameTo(file)) throw TranslationException("The model could not be saved.")
             if (hash == KNOWN_Q4_HASH) {
                 "Model installed and verified as Tencent's Hy-MT3 (Q4_K_M)."
+            } else if (kind == ModelKind.FAST) {
+                "Fast model installed."
             } else {
                 "Model installed. It is not the exact file this app recommends, so it was not verified."
             }
@@ -79,9 +86,14 @@ class ModelStore(private val context: Context) {
         file.delete()
     }
 
+    /** A GGUF file names its design near the start. The Fast model's is a PLaMo design. */
+    private fun isFastModel(start: ByteArray, length: Int): Boolean {
+        val head = String(start, 0, minOf(length, 4096), Charsets.ISO_8859_1)
+        val at = head.indexOf("general.architecture")
+        return at >= 0 && head.substring(at, minOf(head.length, at + 48)).contains("plamo")
+    }
+
     companion object {
-        const val DOWNLOAD_PAGE = "https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF/tree/main"
-        const val RECOMMENDED_FILE = "Hy-MT3-1.8B-Q4_K_M.gguf"
         private const val KNOWN_Q4_HASH = "bae6e591103654ff43ef0de7d1492f6e6df1f955505f6bb2cc52e86fc399a942"
     }
 }

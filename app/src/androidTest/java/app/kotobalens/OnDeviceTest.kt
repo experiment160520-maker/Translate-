@@ -6,6 +6,7 @@ import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.kotobalens.core.Language
+import app.kotobalens.translate.ModelKind
 import app.kotobalens.core.TextBlock
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
@@ -72,22 +73,33 @@ class OnDeviceTest {
     }
 
     @Test
-    fun translatesWithTheRealModel() {
-        assumeTrue("The model was not copied to this device", app.engine.isReady)
-        val lines = listOf(
-            Language.JAPANESE to "先生、今日はいい天気ですね。",
-            Language.JAPANESE to "お前のことは絶対に忘れない",
-            Language.JAPANESE to "早く逃げてください",
-            Language.CHINESE to "我们明天一起去图书馆吧。",
-            Language.CHINESE to "你已经吃过饭了吗？",
-        )
-        runBlocking {
-            for ((language, line) in lines) {
-                val start = System.currentTimeMillis()
-                val english = app.translation.translate(line, language)
-                report("translated in ${System.currentTimeMillis() - start} ms: $line => $english")
-                assertTrue(english, english.any { it in 'a'..'z' })
+    fun translatesWithTheAccurateModel() = translatesWith(ModelKind.ACCURATE)
+
+    @Test
+    fun translatesWithTheFastModel() = translatesWith(ModelKind.FAST)
+
+    private fun translatesWith(kind: ModelKind) {
+        val previous = app.preferences.model
+        app.preferences.model = kind
+        try {
+            assumeTrue("The model was not copied to this device", app.engine.isReady)
+            val lines = listOf(
+                Language.JAPANESE to "先生、今日はいい天気ですね。",
+                Language.JAPANESE to "お前のことは絶対に忘れない",
+                Language.JAPANESE to "早く逃げてください",
+                Language.CHINESE to "我们明天一起去图书馆吧。",
+                Language.CHINESE to "你已经吃过饭了吗？",
+            )
+            runBlocking {
+                for ((language, line) in lines) {
+                    val start = System.currentTimeMillis()
+                    val english = app.translation.translate(line, language)
+                    report("$kind translated in ${System.currentTimeMillis() - start} ms: $line => $english")
+                    assertTrue(english, english.any { it in 'a'..'z' } && !english.contains("<|"))
+                }
             }
+        } finally {
+            app.preferences.model = previous
         }
     }
 }

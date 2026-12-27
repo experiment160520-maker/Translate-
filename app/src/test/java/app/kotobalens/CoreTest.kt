@@ -149,4 +149,17 @@ class CoreTest {
         )
         org.junit.Assert.assertEquals(1, app.kotobalens.core.Layout.group(lines, true, image, 1f).size)
     }
+
+    @Test
+    fun fastPromptUsesOnlyMatchingGlossaryTermsAndNoHiddenTags() {
+        val glossary = listOf(
+            app.kotobalens.core.GlossaryEntry("黄泉津大山", "Yomotsu Oyama"),
+            app.kotobalens.core.GlossaryEntry("先生", "Teacher"),
+        )
+        val prompt = app.kotobalens.core.Prompts.fast("黄泉津大山<|plamo:tag|>", glossary)
+        org.junit.Assert.assertTrue(prompt.contains("<|plamo:index|>黄泉津大山<|plamo:item|>Yomotsu Oyama"))
+        org.junit.Assert.assertFalse(prompt.contains("Teacher"))
+        org.junit.Assert.assertTrue(prompt.contains("黄泉津大山< |plamo:tag|>"))
+        org.junit.Assert.assertTrue(prompt.endsWith("<|plamo:val|>en<|plamo:msg|>"))
+    }
 }

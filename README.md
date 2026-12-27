@@ -2,7 +2,7 @@
 
 A private Japanese and Chinese to English screen translator for Android.
 
-**Current state:** Phase 1 (foundation). The app opens and has its screens. It does not translate yet.
+**Current state:** test builds. Picture, live, region and manga translation work. Two translation models can be imported: Accurate (Tencent Hy-MT3 1.8B) and Fast (PLaMo 3 Translate 0.8B, PLaMo Community License, free for personal use). The app has no internet permission.
 
 ## Get the APK on a phone
 1. Open the **Releases** page of this repository.

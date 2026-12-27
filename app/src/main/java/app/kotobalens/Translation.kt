@@ -11,6 +11,7 @@ import app.kotobalens.data.History
 import app.kotobalens.data.Preferences
 import app.kotobalens.data.SourceLanguage
 import app.kotobalens.ocr.OcrEngine
+import app.kotobalens.translate.ModelKind
 import app.kotobalens.translate.TranslationEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -52,11 +53,15 @@ class Translation(
     suspend fun translate(text: String, language: Language, fresh: Boolean = false): String {
         val glossary = preferences.glossary
         val terms = glossary.filter { text.contains(it.source) }
-        val key = "$language|$text|$terms"
+        val model = preferences.model
+        val key = "$model|$language|$text|$terms"
         if (!fresh) cache.get(key)?.let { return it }
-        val previous = if (preferences.useContext) synchronized(recent) { recent.filter { it != text } } else emptyList()
+        val previous = if (model == ModelKind.ACCURATE && preferences.useContext) synchronized(recent) { recent.filter { it != text } } else emptyList()
         val started = System.nanoTime()
-        var english = engine.translate(Prompts.translate(text, language, glossary, previous))
+        var english = engine.translate(
+            if (model == ModelKind.FAST) Prompts.fast(text, glossary)
+            else Prompts.translate(text, language, glossary, previous),
+        )
         if (previous.isNotEmpty() && Prompts.repeatsInstructions(english)) {
             // Seen on a real phone: try again with the plain instruction.
             english = engine.translate(Prompts.translate(text, language, glossary, emptyList()))

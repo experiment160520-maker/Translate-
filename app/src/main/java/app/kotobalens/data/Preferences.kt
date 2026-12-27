@@ -3,6 +3,7 @@ package app.kotobalens.data
 import android.content.Context
 import app.kotobalens.core.Box
 import app.kotobalens.core.GlossaryEntry
+import app.kotobalens.translate.ModelKind
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -33,6 +34,10 @@ class Preferences(context: Context) {
     private val store = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
     private fun put(key: String, value: String) = store.edit().putString(key, value).apply()
+
+    var model: ModelKind
+        get() = choiceFrom(store.getString("model", null), ModelKind.ACCURATE)
+        set(value) = put("model", value.name)
 
     var theme: ThemeChoice
         get() = choiceFrom(store.getString("theme", null), ThemeChoice.SYSTEM)

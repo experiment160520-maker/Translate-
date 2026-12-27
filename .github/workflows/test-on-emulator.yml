@@ -55,7 +55,9 @@ jobs:
         run: |
           curl -fsSL -o "$RUNNER_TEMP/model.gguf" \
             https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF/resolve/main/Hy-MT3-1.8B-Q4_K_M.gguf
-          sha256sum "$RUNNER_TEMP/model.gguf"
+          curl -fsSL -o "$RUNNER_TEMP/fast.gguf" \
+            https://huggingface.co/pfnet/plamo-3-translate-0.8b-GGUF/resolve/main/plamo-3-translate-0.8b-Q4_0.gguf
+          sha256sum "$RUNNER_TEMP/model.gguf" "$RUNNER_TEMP/fast.gguf"
 
       - name: Let the virtual phone use hardware acceleration
         run: |
@@ -67,6 +69,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         env:
           MODEL: ${{ runner.temp }}/model.gguf
+          FAST_MODEL: ${{ runner.temp }}/fast.gguf
         with:
           api-level: 34
           target: google_apis
